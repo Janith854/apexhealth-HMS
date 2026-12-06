@@ -27,6 +27,36 @@ import heroDoctors from '../assets/hero-doctors.png.png';
 import { useAuth } from '../context/useAuth';
 import api from '../services/api';
 
+const departmentImageModules = import.meta.glob('../assets/department/*', {
+  eager: true,
+  import: 'default',
+});
+
+const DEPARTMENT_IMAGES = Object.entries(departmentImageModules).reduce((acc, [path, src]) => {
+  const fileName = path.split('/').pop()?.toLowerCase() || '';
+  const baseKey = fileName.split('.')[0];
+  if (baseKey) acc[baseKey] = src;
+  return acc;
+}, {});
+
+const DEPARTMENT_DESCRIPTIONS = {
+  cardiology:
+    'Comprehensive heart care, ECG diagnostics, and interventional cardiology for all ages.',
+  dermatology:
+    'Clinical skin, hair, and nail treatments alongside advanced dermatological screenings.',
+  'general surgery':
+    'Minimally invasive and inpatient surgical procedures led by experienced surgical teams.',
+  neurology:
+    'Specialized diagnosis and treatment for brain, spine, and nervous system disorders.',
+  orthopedics:
+    'Joint replacement, sports injury rehabilitation, and specialized bone and spine care.',
+  'outpatient department':
+    'Walk-in and scheduled primary consultations, health screenings, and follow-up care.',
+  opd: 'Walk-in and scheduled primary consultations, health screenings, and follow-up care.',
+  pediatrics:
+    'Compassionate preventive, developmental, and acute care for infants, children, and teens.',
+};
+
 const NAV_LINKS = [
   { label: 'Home', href: '#home' },
   { label: 'Departments', href: '#departments' },
@@ -39,34 +69,58 @@ const FALLBACK_DEPARTMENTS = [
   {
     id: 'cardiology',
     name: 'Cardiology',
-    description: 'Comprehensive heart care, ECG diagnostics, and interventional cardiology.',
+    description: DEPARTMENT_DESCRIPTIONS.cardiology,
+  },
+  {
+    id: 'dermatology',
+    name: 'Dermatology',
+    description: DEPARTMENT_DESCRIPTIONS.dermatology,
+  },
+  {
+    id: 'general-surgery',
+    name: 'General Surgery',
+    description: DEPARTMENT_DESCRIPTIONS['general surgery'],
   },
   {
     id: 'neurology',
     name: 'Neurology',
-    description: 'Specialized care for brain, spine, and nervous system conditions.',
-  },
-  {
-    id: 'pediatrics',
-    name: 'Pediatrics',
-    description: 'Dedicated preventive and acute medical care for infants, children, and teens.',
+    description: DEPARTMENT_DESCRIPTIONS.neurology,
   },
   {
     id: 'orthopedics',
     name: 'Orthopedics',
-    description: 'Joint replacement, sports medicine, and fracture rehabilitation.',
+    description: DEPARTMENT_DESCRIPTIONS.orthopedics,
   },
   {
-    id: 'ophthalmology',
-    name: 'Ophthalmology',
-    description: 'Advanced vision screening, cataract surgery, and retinal care.',
+    id: 'outpatient-department',
+    name: 'Outpatient Department',
+    description: DEPARTMENT_DESCRIPTIONS['outpatient department'],
   },
   {
-    id: 'general-medicine',
-    name: 'General Medicine',
-    description: 'Primary consultations, chronic disease management, and preventive checkups.',
+    id: 'pediatrics',
+    name: 'Pediatrics',
+    description: DEPARTMENT_DESCRIPTIONS.pediatrics,
   },
 ];
+
+function getDepartmentImage(name = '') {
+  const lower = name.toLowerCase().trim();
+  if (lower.includes('outpatient') || lower === 'opd') return DEPARTMENT_IMAGES.opd;
+  if (lower.includes('general surgery') || lower.includes('surgery')) {
+    return DEPARTMENT_IMAGES['general-surgery'];
+  }
+  const slug = lower.replace(/\s+/g, '-');
+  return DEPARTMENT_IMAGES[slug] || DEPARTMENT_IMAGES[lower] || null;
+}
+
+function getDepartmentDescription(dept) {
+  const lower = (dept?.name || '').toLowerCase().trim();
+  return (
+    DEPARTMENT_DESCRIPTIONS[lower] ||
+    dept?.description ||
+    'Comprehensive diagnostic and specialist consultation services.'
+  );
+}
 
 function getDepartmentIcon(name = '') {
   const lower = name.toLowerCase();
@@ -264,7 +318,7 @@ export default function LandingPage() {
           }}
         />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-8">
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/20 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-teal-100">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -304,16 +358,18 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="relative flex items-end justify-center lg:justify-end">
+          <div className="relative flex items-center justify-center lg:justify-end">
             <div
               aria-hidden="true"
               className="absolute -bottom-6 right-6 h-64 w-64 rounded-full bg-teal-400/20 blur-3xl"
             />
-            <img
-              src={heroDoctors}
-              alt="ApexHealth medical specialists team"
-              className="relative z-10 max-h-[430px] w-auto object-contain drop-shadow-2xl"
-            />
+            <div className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-white/15 bg-slate-900/20 shadow-2xl aspect-[16/10] sm:aspect-video">
+              <img
+                src={heroDoctors}
+                alt="ApexHealth medical specialists team"
+                className="h-full w-full object-cover object-[center_20%]"
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -375,37 +431,58 @@ export default function LandingPage() {
           </div>
 
           {deptLoading ? (
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3, 4, 5, 6].map((item) => (
+            <div className="mt-12 flex flex-wrap justify-center gap-6">
+              {[1, 2, 3, 4, 5, 6, 7].map((item) => (
                 <div
                   key={item}
-                  className="h-44 animate-pulse rounded-2xl border border-slate-200/80 bg-slate-50 p-6"
+                  className="h-72 w-full animate-pulse rounded-2xl border border-slate-200/80 bg-slate-50 md:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]"
                 />
               ))}
             </div>
           ) : (
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 flex flex-wrap justify-center gap-6">
               {departments.map((dept) => {
                 const Icon = getDepartmentIcon(dept.name);
+                const imageSrc = getDepartmentImage(dept.name);
+                const description = getDepartmentDescription(dept);
+
                 return (
                   <button
                     key={dept.id || dept.name}
                     type="button"
                     onClick={handleBookClick}
-                    className="group flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
+                    className="group flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md md:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]"
                   >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-600 group-hover:text-white">
+                    <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-teal-700 via-teal-600 to-slate-800">
+                      {imageSrc ? (
+                        <img
+                          src={imageSrc}
+                          alt={`${dept.name} department`}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-white/25">
+                          <Icon className="h-16 w-16" />
+                        </div>
+                      )}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/50 via-slate-900/10 to-transparent"
+                      />
+                    </div>
+
+                    <div className="relative z-10 -mt-6 ml-5 flex h-11 w-11 items-center justify-center rounded-xl bg-white p-2.5 text-teal-600 shadow-md transition-colors group-hover:bg-teal-600 group-hover:text-white">
                       <Icon className="h-6 w-6" />
-                    </span>
-                    <h3 className="mt-4 text-lg font-bold text-slate-900">{dept.name}</h3>
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-600">
-                      {dept.description ||
-                        'Comprehensive diagnostic and specialist consultation services.'}
-                    </p>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-teal-700 group-hover:text-teal-800">
-                      Book Consultation
-                      <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </span>
+                    </div>
+
+                    <div className="flex flex-1 flex-col px-6 pb-6 pt-3">
+                      <h3 className="text-lg font-bold text-slate-900">{dept.name}</h3>
+                      <p className="mt-2 line-clamp-2 text-sm text-slate-600">{description}</p>
+                      <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-teal-700 group-hover:text-teal-800">
+                        Book Consultation
+                        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
                   </button>
                 );
               })}
