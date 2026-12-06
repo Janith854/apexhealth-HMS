@@ -12,7 +12,9 @@ const allowedQueryKeys = new Set([
   'status',
 ]);
 
-const validateSafeValue = (value, depth = 0) => {
+const MAX_BASE64_IMAGE_LENGTH = 6 * 1024 * 1024;
+
+const validateSafeValue = (value, depth = 0, path = '') => {
   if (depth > 8) {
     return 'Request data is nested too deeply.';
   }
@@ -21,7 +23,7 @@ const validateSafeValue = (value, depth = 0) => {
       return 'Request arrays may contain at most 100 items.';
     }
     for (const item of value) {
-      const error = validateSafeValue(item, depth + 1);
+      const error = validateSafeValue(item, depth + 1, `${path}[]`);
       if (error) return error;
     }
     return null;
@@ -34,13 +36,22 @@ const validateSafeValue = (value, depth = 0) => {
       if (key.startsWith('$') || key.includes('.') || ['__proto__', 'prototype', 'constructor'].includes(key)) {
         return 'Request contains an invalid field name.';
       }
-      const error = validateSafeValue(nestedValue, depth + 1);
+      const nextPath = path ? `${path}.${key}` : key;
+      const error = validateSafeValue(nestedValue, depth + 1, nextPath);
       if (error) return error;
     }
     return null;
   }
-  if (typeof value === 'string' && value.length > 10000) {
-    return 'Request strings may contain at most 10000 characters.';
+  if (typeof value === 'string') {
+    if (path === 'image.base64') {
+      if (value.length > MAX_BASE64_IMAGE_LENGTH) {
+        return 'Uploaded image payload is too large.';
+      }
+      return null;
+    }
+    if (value.length > 10000) {
+      return 'Request strings may contain at most 10000 characters.';
+    }
   }
   return null;
 };
