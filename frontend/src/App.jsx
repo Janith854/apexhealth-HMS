@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import Appointments from './pages/Appointments';
 import Doctors from './pages/Doctors';
 import Invoices from './pages/Invoices';
+import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import MedicalRecords from './pages/MedicalRecords';
 import Patients from './pages/Patients';
@@ -70,7 +71,7 @@ function App() {
         </Route>
       </Route>
 
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
