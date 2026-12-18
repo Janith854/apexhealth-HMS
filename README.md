@@ -1,7 +1,7 @@
 # ApexHealth – Hospital Management System
 Systerm-Architecture-Diagram
 
-![systerm-Architecture-Diagram](docs/diagrams/systerm-Architecture-Diagram.png)
+![systerm-Architecture-Diagram](docs/diagrams/system-architecture-diagram)
 
 Database-Schema-Diagram
 
