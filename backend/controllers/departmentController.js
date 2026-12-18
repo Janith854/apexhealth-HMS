@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 const Department = require('../models/Department');
+const {
+  validateWithSchema,
+  createDepartmentSchema,
+  updateDepartmentSchema,
+} = require('../validators/schemas');
 
 const invalidId = (id) => !mongoose.isValidObjectId(id);
 
@@ -14,11 +19,7 @@ const getDepartments = async (req, res, next) => {
 
 const createDepartment = async (req, res, next) => {
   try {
-    const { name, code } = req.body;
-    if (typeof name !== 'string' || !name.trim() || typeof code !== 'string' || !code.trim()) {
-      return res.status(400).json({ message: 'name and code are required.' });
-    }
-
+    const { name, code } = validateWithSchema(createDepartmentSchema, req.body);
     const department = await Department.create({ name, code });
     return res.status(201).json({ department });
   } catch (error) {
@@ -32,24 +33,7 @@ const updateDepartment = async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid department ID.' });
     }
 
-    const updates = {};
-    for (const field of ['name', 'code', 'isActive']) {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        updates[field] = req.body[field];
-      }
-    }
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: 'Provide name, code, or isActive to update.' });
-    }
-    if ('name' in updates && (typeof updates.name !== 'string' || !updates.name.trim())) {
-      return res.status(400).json({ message: 'name must be a non-empty string.' });
-    }
-    if ('code' in updates && (typeof updates.code !== 'string' || !updates.code.trim())) {
-      return res.status(400).json({ message: 'code must be a non-empty string.' });
-    }
-    if ('isActive' in updates && typeof updates.isActive !== 'boolean') {
-      return res.status(400).json({ message: 'isActive must be a boolean.' });
-    }
+    const updates = validateWithSchema(updateDepartmentSchema, req.body);
 
     const department = await Department.findByIdAndUpdate(req.params.id, updates, {
       new: true,

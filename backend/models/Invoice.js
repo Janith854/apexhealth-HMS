@@ -110,5 +110,6 @@ const invoiceSchema = new mongoose.Schema(
 
 invoiceSchema.index({ patient: 1, createdAt: -1 });
 invoiceSchema.index({ appointment: 1, invoiceType: 1 }, { unique: true });
+invoiceSchema.index({ status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Invoice', invoiceSchema);

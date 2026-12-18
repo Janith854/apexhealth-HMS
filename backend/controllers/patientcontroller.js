@@ -2,11 +2,18 @@ const Patient = require('../models/Patient');
 const mongoose = require('mongoose');
 const User = require('../models/user');
 const generateMRN = require('../utils/generateMRN');
+const { parsePagination } = require('../utils/dateTime');
+const {
+  validateWithSchema,
+  createPatientSchema,
+  updatePatientSchema,
+} = require('../validators/schemas');
 
 // @desc    Create a new patient profile (Receptionist / Admin)
 // @route   POST /api/patients
 const createPatient = async (req, res, next) => {
   try {
+    const data = validateWithSchema(createPatientSchema, req.body);
     const {
       user,
       name,
@@ -17,26 +24,9 @@ const createPatient = async (req, res, next) => {
       emergencyContact,
       bloodGroup,
       allergies,
-    } = req.body;
+    } = data;
 
-    if (
-      typeof name !== 'string' || !name.trim() ||
-      typeof phone !== 'string' || !phone.trim() ||
-      typeof address !== 'string' || !address.trim() ||
-      !['MALE', 'FEMALE', 'OTHER'].includes(gender) ||
-      !dateOfBirth || Number.isNaN(new Date(dateOfBirth).getTime()) ||
-      !emergencyContact ||
-      typeof emergencyContact.name !== 'string' || !emergencyContact.name.trim() ||
-      typeof emergencyContact.phone !== 'string' || !emergencyContact.phone.trim() ||
-      typeof emergencyContact.relation !== 'string' || !emergencyContact.relation.trim() ||
-      (allergies !== undefined && (!Array.isArray(allergies) || allergies.some((item) => typeof item !== 'string')))
-    ) {
-      return res.status(400).json({ message: 'Provide valid patient details and emergency contact information.' });
-    }
     if (user) {
-      if (!mongoose.isValidObjectId(user)) {
-        return res.status(400).json({ message: 'Invalid user ID.' });
-      }
       const linkedUser = await User.findById(user).select('role');
       if (!linkedUser || linkedUser.role !== 'PATIENT') {
         return res.status(400).json({ message: 'user must reference an existing PATIENT account.' });
@@ -71,17 +61,9 @@ const createPatient = async (req, res, next) => {
 // @route   GET /api/patients?search=kasun&page=1&limit=10
 const getPatients = async (req, res, next) => {
   try {
-    const { search = '', page = 1, limit = 10 } = req.query;
-    const pageNumber = Number(page);
-    const pageSize = Number(limit);
-    if (
-      !Number.isInteger(pageNumber) || pageNumber < 1 ||
-      !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100 ||
-      typeof search !== 'string'
-    ) {
-      return res.status(400).json({ message: 'page must be a positive integer and limit must be between 1 and 100.' });
-    }
-    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const { search = '' } = req.query;
+    const { page: pageNumber, limit: pageSize, skip } = parsePagination(req.query, 10);
+    const escapedSearch = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     const query = {
       isActive: true,
@@ -92,13 +74,12 @@ const getPatients = async (req, res, next) => {
       ],
     };
 
-    const total = await Patient.countDocuments(query);
-    const patients = await Patient.find(query)
-      .skip((pageNumber - 1) * pageSize)
-      .limit(pageSize)
-      .sort({ createdAt: -1 });
+    const [total, patients] = await Promise.all([
+      Patient.countDocuments(query),
+      Patient.find(query).skip(skip).limit(pageSize).sort({ createdAt: -1 }),
+    ]);
 
-    res.json({
+    return res.json({
       patients,
       currentPage: pageNumber,
       totalPages: Math.ceil(total / pageSize),
@@ -122,12 +103,11 @@ const getPatientById = async (req, res, next) => {
       return res.status(404).json({ message: 'Patient not found.' });
     }
 
-    // If logged-in user is a PATIENT, ensure they can only view their own profile
     if (req.user.role === 'PATIENT' && patient.user?._id.toString() !== req.user.id) {
       return res.status(403).json({ message: 'Access denied: You can only view your own profile.' });
     }
 
-    res.json(patient);
+    return res.json(patient);
   } catch (error) {
     return next(error);
   }
@@ -146,30 +126,11 @@ const updatePatient = async (req, res, next) => {
       return res.status(404).json({ message: 'Patient not found.' });
     }
 
-    // If logged-in user is a PATIENT, ensure they can only update their own profile
     if (req.user.role === 'PATIENT' && patient.user?.toString() !== req.user.id) {
       return res.status(403).json({ message: 'Access denied: You can only update your own profile.' });
     }
 
-    const allowedFields = [
-      'name',
-      'dateOfBirth',
-      'gender',
-      'phone',
-      'address',
-      'emergencyContact',
-      'bloodGroup',
-      'allergies',
-    ];
-    const updates = {};
-    for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        updates[field] = req.body[field];
-      }
-    }
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: 'Provide patient profile fields to update.' });
-    }
+    const updates = validateWithSchema(updatePatientSchema, req.body);
 
     const updatedPatient = await Patient.findByIdAndUpdate(
       req.params.id,
@@ -177,7 +138,7 @@ const updatePatient = async (req, res, next) => {
       { new: true, runValidators: true }
     );
 
-    res.json(updatedPatient);
+    return res.json(updatedPatient);
   } catch (error) {
     return next(error);
   }
@@ -200,7 +161,7 @@ const deactivatePatient = async (req, res, next) => {
       return res.status(404).json({ message: 'Patient not found.' });
     }
 
-    res.json({ message: 'Patient deactivated successfully.', patient });
+    return res.json({ message: 'Patient deactivated successfully.', patient });
   } catch (error) {
     return next(error);
   }

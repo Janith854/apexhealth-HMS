@@ -17,7 +17,22 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(Object.assign(new Error('Origin not allowed by CORS.'), { status: 403 }));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(validateInput);
 
@@ -39,10 +54,17 @@ app.get('/', (req, res) => {
 app.use(notFound);
 app.use(errorHandler);
 
-const start = async () => {
-  if (!process.env.MONGO_URI) {
+const validateEnv = () => {
+  if (!process.env.MONGO_URI || !process.env.MONGO_URI.trim()) {
     throw new Error('MONGO_URI must be set before starting the API.');
   }
+  if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
+    throw new Error('JWT_SECRET must be set before starting the API.');
+  }
+};
+
+const start = async () => {
+  validateEnv();
   await mongoose.connect(process.env.MONGO_URI);
   const port = process.env.PORT || 5000;
   return app.listen(port, () => {

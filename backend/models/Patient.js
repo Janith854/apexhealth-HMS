@@ -59,4 +59,12 @@ const patientSchema = new mongoose.Schema(
   }
 );
 
+patientSchema.index(
+  { user: 1 },
+  { unique: true, partialFilterExpression: { user: { $type: 'objectId' } } }
+);
+patientSchema.index({ isActive: 1, createdAt: -1 });
+patientSchema.index({ name: 1 });
+patientSchema.index({ phone: 1 });
+
 module.exports = mongoose.model('Patient', patientSchema);

@@ -11,7 +11,7 @@ const getAiClient = () => {
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-const recommendDoctor = async (req, res) => {
+const recommendDoctor = async (req, res, next) => {
   try {
     const { messages, symptoms, patientInfo, image } = req.body;
 
@@ -190,11 +190,13 @@ const recommendDoctor = async (req, res) => {
       departments.find((d) => d.code === 'OPD') ||
       departments[0];
 
-    const matchingDoctors = await Doctor.find({
-      department: selectedDept._id,
-    })
-      .populate('user', 'name email phone')
-      .populate('department', 'name code');
+    const matchingDoctors = (
+      await Doctor.find({
+        department: selectedDept._id,
+      })
+        .populate({ path: 'user', select: 'name email isActive', match: { role: 'DOCTOR', isActive: true } })
+        .populate('department', 'name code')
+    ).filter((doctor) => doctor.user);
 
     return res.status(200).json({
       status: 'FINAL_RECOMMENDATION',
@@ -209,8 +211,7 @@ const recommendDoctor = async (req, res) => {
       doctors: matchingDoctors,
     });
   } catch (error) {
-    console.error('AI Recommendation Error:', error);
-    return res.status(500).json({ message: 'Failed to analyze symptoms. Please try again.' });
+    return next(error);
   }
 };
 

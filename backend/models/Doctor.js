@@ -80,4 +80,40 @@ const doctorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+doctorSchema.pre('validate', function validateNonOverlappingAvailability() {
+  if (!Array.isArray(this.weeklyAvailability) || this.weeklyAvailability.length < 2) {
+    return;
+  }
+
+  const byDay = new Map();
+  for (const window of this.weeklyAvailability) {
+    if (
+      typeof window?.dayOfWeek !== 'number' ||
+      typeof window?.startTime !== 'string' ||
+      typeof window?.endTime !== 'string'
+    ) {
+      continue;
+    }
+    const list = byDay.get(window.dayOfWeek) || [];
+    list.push(window);
+    byDay.set(window.dayOfWeek, list);
+  }
+
+  for (const windows of byDay.values()) {
+    if (windows.length < 2) continue;
+    const sorted = [...windows].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    for (let i = 1; i < sorted.length; i += 1) {
+      if (sorted[i].startTime < sorted[i - 1].endTime) {
+        this.invalidate(
+          'weeklyAvailability',
+          'Weekly availability windows on the same day cannot overlap.'
+        );
+        return;
+      }
+    }
+  }
+});
+
+doctorSchema.index({ department: 1, specialization: 1 });
+
 module.exports = mongoose.model('Doctor', doctorSchema);

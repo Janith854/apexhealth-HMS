@@ -86,5 +86,6 @@ appointmentSchema.pre('validate', function validateTimeRange() {
 
 appointmentSchema.index({ doctor: 1, date: 1, status: 1, startTime: 1, endTime: 1 });
 appointmentSchema.index({ patient: 1, date: -1 });
+appointmentSchema.index({ status: 1, date: 1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);

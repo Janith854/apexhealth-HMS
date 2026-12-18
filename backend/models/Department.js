@@ -22,4 +22,6 @@ const departmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+departmentSchema.index({ isActive: 1, name: 1 });
+
 module.exports = mongoose.model('Department', departmentSchema);

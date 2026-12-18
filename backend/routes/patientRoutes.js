@@ -6,7 +6,7 @@ const {
   getPatientById,
   updatePatient,
   deactivatePatient,
-} = require('../controllers/PatientController');
+} = require('../controllers/patientcontroller');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 
 router.post('/', protect, authorizeRoles('RECEPTIONIST', 'ADMIN'), createPatient);
